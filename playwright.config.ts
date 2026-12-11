@@ -1,0 +1,35 @@
+import { defineConfig, devices } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  timeout: 90_000,
+  // Every page renders WebGL, and software rendering (CI, headless laptops) gets unstable when
+  // several browsers compete for the GPU. One worker at a time is slower but deterministic.
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  use: {
+    baseURL: process.env.BASE_URL ?? "http://localhost:3000",
+    trace: "retain-on-failure",
+    // WebGL needs a real GPU path; SwiftShader keeps it working on CI and in headless runs.
+    launchOptions: {
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    },
+  },
+  webServer: process.env.BASE_URL
+    ? undefined
+    : {
+        // CI has already built the app in an earlier step; locally, build first.
+        command: process.env.CI
+          ? "npm run start -- -p 3000"
+          : "npm run build && npm run start -- -p 3000",
+        url: "http://localhost:3000",
+        reuseExistingServer: !process.env.CI,
+        timeout: 180_000,
+      },
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+  ],
+});
